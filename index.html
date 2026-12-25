@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Halldórsson’s helicoidal translator</title>
+<style>
+:root{--foreground:#162638;--background:#fff;--muted-foreground:#536477;--line:#d9e1eb;--viz-series-1:#339cff;--viz-series-2:#f38a34;--font-size-base:16px;--soft:#f4f7fb;--accent:#125e9c}
+@media(prefers-color-scheme:dark){:root{--foreground:#f2f6fb;--background:#14191f;--muted-foreground:#afbdca;--line:#38424d;--viz-series-1:#78bdff;--viz-series-2:#ff9e52;--soft:#1c252f;--accent:#8ac6ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--foreground);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-size:1rem;line-height:1.4}
+main{margin:0 auto;max-width:1160px;padding:22px 32px 18px}
+header,footer,.viz-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer{justify-content:space-between}
+header{padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:12px}
+h1{font:500 clamp(24px,2.45vw,34px)/1.2 Georgia,"Times New Roman",serif;margin:0;letter-spacing:-.02em}
+h3{margin:0;font-size:1.08rem;font-weight:600}
+i{font-family:Georgia,serif}
+small,.text-small,footer{font-size:.9rem}
+header small,footer,.hh-info,.form-label .text-small{color:var(--muted-foreground)}
+.viz-controls{display:grid;grid-template-columns:1fr 1fr;gap:42px;border-top:1px solid var(--line);padding-top:14px}
+.form-label{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 10px;font-weight:500}
+.form-label .tabular-nums{font-size:1.08rem;color:var(--accent);font-weight:600}
+.form-range{grid-column:1 / -1;width:100%;accent-color:var(--accent);margin:0;height:30px;cursor:pointer}
+.tabular-nums{font-variant-numeric:tabular-nums}
+.hh-playback{background:var(--soft);padding:10px 13px;border-radius:10px;gap:16px}
+.hh-play{background:var(--foreground);color:var(--background);font-family:inherit;font-size:1rem;font-weight:600;min-width:130px;min-height:44px;border:none;border-radius:7px;cursor:pointer}
+.hh-play:hover{opacity:.9}
+.hh-info>span>span{color:var(--foreground);font-weight:600}
+.hh-info>span{display:inline-flex;gap:.4em;align-items:baseline}
+#helicoidal-mcf .hh-info{justify-content:space-around}
+#helicoidal-mcf .hh-stage{max-height:clamp(320px,44vh,460px)}
+.views,.zoom,.switches{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.views{justify-content:space-between;gap:12px;margin-bottom:13px}
+.switches button{font:inherit;font-weight:500;color:var(--muted-foreground);background:var(--background);border:1px solid var(--line);padding:8px 13px;border-radius:7px;cursor:pointer}
+.switches button[aria-pressed="true"]{color:var(--background);background:var(--foreground);border-color:var(--foreground)}
+.zoom{min-width:0;flex:1;max-width:435px}
+.zoom input{width:100px;flex:1;min-width:92px;accent-color:var(--accent);height:26px}
+.zoom output{min-width:28px;text-align:right;color:var(--accent);font-weight:600}
+.zone{color:var(--muted-foreground);font-variant-numeric:tabular-nums;font-size:.92rem}
+[hidden]{display:none!important}
+details{margin-top:14px;border-block:1px solid var(--line);padding:12px 0;line-height:1.55}
+details summary{cursor:pointer;color:var(--accent);font-weight:600}
+#err{font-weight:500;color:var(--muted-foreground);font-size:.92rem;margin-left:10px;display:inline-block}
+details p{margin:.55em 0;max-width:85ch}
+.math{font:1.12rem/1.5 Georgia,serif;background:var(--soft);padding:10px 15px;border-radius:6px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;max-width:760px;font-variant-numeric:tabular-nums;font-size:.94rem}
+td,th{padding:5px 9px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+@media(max-width:760px){.switches button{padding:8px 10px;font-size:.95rem}.zone{width:100%}.zoom{max-width:100%}#err{display:block;margin-left:0}td,th{padding:5px 2px;font-size:.82rem}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+footer{padding-top:14px;gap:7px}
+footer a{color:var(--accent);text-underline-offset:3px}
+@media(max-width:700px){
+main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85rem}.viz-controls{gap:14px}
+#helicoidal-mcf .hh-info{flex:1 1 190px;justify-content:flex-start;gap:5px 18px}
+#helicoidal-mcf .hh-stage{max-height:375px}.hh-playback{gap:10px}.hh-play{min-width:108px}.form-range{height:38px}}
+@media(max-width:580px){.viz-controls{grid-template-columns:1fr;gap:8px}.hh-info{font-size:.88rem}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Halldórsson’s helicoidal translator</h1><small>Mean curvature flow</small></header>
+<div class="views">
+  <div class="switches" role="group" aria-label="Region to display">
+    <button type="button" data-mode="core" aria-pressed="true">Near minimum</button>
+    <button type="button" data-mode="ring" aria-pressed="false">Outer annulus</button>
+    <button type="button" data-mode="patch" aria-pressed="false">Outer detail</button>
+  </div>
+  <span class="zone" id="zone">−4 ≤ s ≤ 4</span>
+  <label class="zoom" hidden><span>Viewing radius <i>R</i></span>
+    <input id="focus" type="range" min="12" max="25" step="1" value="12">
+    <output for="focus" id="focusValue">12</output>
+  </label>
+</div>
+<div id="helicoidal-mcf">
+  <div class="hh-pair">
+    <section>
+      <h3 id="leftTitle">Translating surface</h3>
+      <div class="hh-stage">
+        <canvas class="hh-space" role="img" aria-label="Three-dimensional patch of the translating surface below the plane z equals zero. Drag to orbit the view."></canvas>
+        <svg class="hh-wire" aria-hidden="true" style="display:none"></svg>
+      </div>
+    </section>
+    <section>
+      <h3 id="rightTitle">Section at <i>z</i> = 0</h3>
+      <div class="hh-stage">
+        <canvas class="hh-plane" role="img" aria-label="Horizontal generating curve with two spiral arms and their closest point to the origin."></canvas>
+        <svg class="hh-profile" aria-hidden="true" style="display:none"></svg>
+      </div>
+    </section>
+  </div>
+  <div class="viz-row hh-key text-small">
+    <span><b class="hh-neg"></b><i>s</i> &lt; 0</span>
+    <span><b class="hh-pos"></b><i>s</i> &gt; 0</span>
+    <span class="nearLabel"><b class="hh-zero"></b>Closest point</span>
+    <span class="nearLabel"><b class="hh-more"></b>Continuation</span>
+    <span class="nearLabel"><b class="hh-cross"></b>Crossing</span>
+    <span class="zone" id="rangeCaption" hidden></span>
+  </div>
+  <div class="viz-controls">
+    <label class="form-label" for="mcf-pitch">
+      <span>Pitch <i>h</i> <span class="text-small">(rise per radian)</span></span><span class="tabular-nums hh-h-value">1</span>
+      <input id="mcf-pitch" class="form-range" type="range" min="0.0625" max="5" step="0.0625" value="1" aria-label="Pitch h, rise per radian">
+    </label>
+    <label class="form-label" for="mcf-radius">
+      <span>Minimum radius <i>A</i></span><span class="tabular-nums hh-a-value">1.00</span>
+      <input id="mcf-radius" class="form-range" type="range" min="0" max="10" step="0.01" value="1" aria-label="Minimum radius A">
+    </label>
+  </div>
+  <div class="viz-row hh-playback">
+    <button class="btn btn-primary hh-play" type="button" aria-describedby="mcf-orbit" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown">Play flow</button>
+    <span class="sr-only" id="mcf-orbit">Use the arrow keys while this button has focus to orbit the surface.</span>
+    <div class="viz-row tabular-nums text-small hh-info">
+      <span>Time <i>t</i> <span class="hh-t">0.00</span></span>
+      <span>Vertical shift <span class="hh-drop">0.00</span></span>
+      <span>Section angle <span class="hh-turn">0°</span></span>
+    </div>
+    <span class="sr-only hh-state" aria-live="polite"></span>
+  </div>
+</div>
+<details>
+  <summary>Mean curvature flow check <span id="err"></span></summary>
+  <p>In the paper’s convention, <i>H</i> is the sum of the principal curvatures for the chosen normal <i>n</i>. The mean curvature vector is −<i>Hn</i>. Put <i>T</i> = X′, <i>N</i> = iT, τ = X · T, ν = X · N, and r = |X|.</p>
+  <p>The code integrates τ′ = 1 + kν, ν′ = −kτ and θ′ = k from (τ, ν, θ) = (0, A, 0). It reconstructs X = (τ + iν)e<sup>iθ</sup>. The viewing radius R only selects a band of this solution.</p>
+  <div class="math">F(s, u, t) = (e<sup>iu</sup>X(s), h(u − t)), &nbsp; n = (he<sup>iu</sup>N, −τ) / √(τ² + h²)<br>
+    k = [τ(τ² + h²) − ν] / (r² + h²)<br>
+    (g<sub>ss</sub>, g<sub>su</sub>, g<sub>uu</sub>) = (1, −ν, r² + h²)<br>
+    (F<sub>ss</sub> · n, F<sub>su</sub> · n, F<sub>uu</sub> · n) = h(k, 1, −ν) / √(τ² + h²)<br>
+    −H = h[k(r² + h²) + ν] / (τ² + h²)<sup>3/2</sup> = hτ / √(τ² + h²) = ∂<sub>t</sub>F · n</div>
+  <p>At fixed height z, the screw angle is u = t + z/h. This gives the same evolving surface as a rotation by t. The two velocities differ by a tangent vector.</p>
+  <p id="sampleDesc"></p>
+  <table aria-label="Numerical normal velocities and curvatures">
+    <thead><tr><th>Arm</th><th>r</th><th>−H</th><th>V · n</th><th>|V · n + H|</th></tr></thead>
+    <tbody id="checks"></tbody>
+  </table>
+  <p><small>The check uses five-point differences of the numerical curve to form both fundamental forms. It does not substitute the prescribed curvature into the test. Residuals are sampled absolute errors for the smooth reconstruction. The triangular display mesh is a visual approximation.</small></p>
+</details>
+<style>
+#helicoidal-mcf { container-type:inline-size; display:grid; grid-template-columns:minmax(0,1fr); gap:var(--font-size-base); min-width:0; }
+#helicoidal-mcf .hh-pair { display:grid; grid-template-columns:1.04fr 1fr; gap:var(--font-size-base); min-width:0 }
+#helicoidal-mcf section { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; gap:calc(var(--font-size-base)*.25); }
+#helicoidal-mcf .hh-stage { position:relative; width:100%; min-width:0; aspect-ratio:1.06; align-self:center; }
+#helicoidal-mcf .hh-stage canvas, #helicoidal-mcf .hh-stage svg { position:absolute; display:block; inset:0; width:100%; height:100% }
+#helicoidal-mcf .hh-stage svg { pointer-events:none }
+#helicoidal-mcf .hh-space { touch-action:none; cursor:grab }
+#helicoidal-mcf .hh-space:active { cursor:grabbing }
+#helicoidal-mcf .hh-key { justify-content:center; column-gap:calc(var(--font-size-base)*1.2) }
+#helicoidal-mcf .hh-key span:not([hidden]) { display:inline-flex; align-items:center; white-space:pre }
+#helicoidal-mcf .hh-key b { display:inline-block; margin-right:calc(var(--font-size-base)*.4) }
+#helicoidal-mcf .hh-neg, #helicoidal-mcf .hh-pos { width:calc(var(--font-size-base)*1.25); height:4px; border-radius:2px; background:var(--viz-series-1) }
+#helicoidal-mcf .hh-pos { background:var(--viz-series-2) }
+#helicoidal-mcf .hh-zero { width:9px; height:9px; border-radius:50%; background:var(--foreground) }
+#helicoidal-mcf .hh-cross { width:10px; height:10px; border:1.5px solid var(--foreground); border-radius:50% }
+#helicoidal-mcf .hh-more { width:calc(var(--font-size-base)*1.25); border-top:2px dashed var(--muted-foreground) }
+#helicoidal-mcf .hh-info { flex:1; justify-content:space-evenly; column-gap:calc(var(--font-size-base)*.8) }
+#helicoidal-mcf .hh-info > span { white-space:nowrap }
+@container (max-width:590px) {
+  #helicoidal-mcf .hh-pair { grid-template-columns:minmax(0,1fr) }
+  #helicoidal-mcf .hh-stage { width:min(100%,400px); justify-self:center; aspect-ratio:1.18 }
+  #helicoidal-mcf .hh-info { justify-content:flex-start }
+}
+</style>
+<script>
+(function mount(attempt) {
+  "use strict";
+  const root = document.getElementById('helicoidal-mcf');
+  if (!root || !root.querySelector('.hh-state') || !root.querySelector('.hh-space') || !root.querySelector('.hh-plane')) {
+    if(attempt<60)window.setTimeout(function(){mount(attempt+1)}, 32);
+    return;
+  }
+  const get = s => root.querySelector(s);
+  const space = get('.hh-space'), plane = get('.hh-plane');
+  function getLayer(selector,canvas){
+    const existing=get(selector);
+    if(existing)return existing;
+    const layer=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    layer.style.display='none';
+    canvas.parentNode.appendChild(layer);
+    return layer;
+  }
+  const wire=getLayer('.hh-wire',space), profile=getLayer('.hh-profile',plane);
+  const sliders=root.querySelectorAll('input[type="range"]');
+  const hControl = sliders[0], aControl = sliders[1], play = get('.hh-play');
+  const byId=id=>document.getElementById(id);
+  let mode='core', focusR=12, outer=null, before=null;
+  const camera={core:[-.42,.60],ring:[-.24,.60],patch:[.55,.62]};
+  const zone=byId('zone'), focusInput=byId('focus'), zoom=document.querySelector('.zoom');
+  const modes=document.querySelectorAll('[data-mode]');
+  const halfSpan=1.55;
+  if(!hControl || !aControl || !play)return;
+  if (play.getAttribute('data-initialized')==='1') return;
+  play.setAttribute('data-initialized','1');
+  const clock = cb => typeof window.requestAnimationFrame==='function'
+    ? window.requestAnimationFrame(cb) : window.setTimeout(()=>cb(Date.now()),32);
+  const tau = 2*Math.PI, sin = Math.sin, cos = Math.cos, sqrt = Math.sqrt;
+  const clamp = (x,a,b) => Math.min(b,Math.max(a,x));
+  let h = 1, A = 1, t = 0, yaw = -.42, elev = .60;
+  let running = false, then = 0, token = 0, dragging = null, dirty = true, settling = 0;
+  const inner = 4, end = 35, freq = 100, cut = inner*freq, count = end*freq;
+  let arms, crossings, R, Rall, height, theme;
+  let vectorOnly=false, firstDraw=true;
+  const mix = (a,b,w) => a.map((c,i)=>c+(b[i]-c)*w);
+  const rgb = a => 'rgb('+a.map(Math.round).join(',')+')';
+  function colors() {
+    // Resolve the host palette without reading pixels or changing layout.
+    function read(name) {
+      wire.style.color = 'var(--'+name+')';
+      const value = window.getComputedStyle(wire).color;
+      const numbers=value.match(/[-+]?[0-9]*[.]?[0-9]+(?:e[-+]?[0-9]+)?/gi);
+      if(!numbers || numbers.length<3) return null;
+      const factor=value.startsWith('color(') ? 255 : 1;
+      return numbers.slice(0,3).map(n=>clamp(Number(n)*factor,0,255));
+    }
+    const fg = read('foreground'), bg = read('background'), c = [read('viz-series-1'),read('viz-series-2')];
+    wire.style.color='';
+    if(!fg || !bg || !c[0] || !c[1] || rgb(bg)===rgb(fg))return false;
+    const dark = bg[1] < fg[1], ink = dark?bg:fg, light = dark?fg:bg;
+    const ramps = c.map(col => {
+      const stops = [mix(ink,col,.32),mix(ink,col,.66),col,mix(col,light,.5),mix(col,light,.93)];
+      const values = new Uint32Array(256);
+      for(let j=0;j<256;j++){
+        let z=j*4/255, i=Math.min(3,Math.floor(z)), p=mix(stops[i],stops[i+1],z-i).map(Math.round);
+        values[j] = (255<<24)|(p[2]<<16)|(p[1]<<8)|p[0];
+      }
+      return values;
+    });
+    const base = parseFloat(getComputedStyle(root).getPropertyValue('--font-size-base')) || 14;
+    const font = Math.max(11,base-2)+'px '+getComputedStyle(root).fontFamily;
+    theme={fg:rgb(fg),bg:rgb(bg),font,base,ramps,dark,
+      soft:rgb(mix(bg,fg,.135)),guide:rgb(mix(bg,fg,.31)),text:rgb(mix(bg,fg,.74)),
+      arm:c.map(x=>rgb(mix(x,fg,dark ? 0.04 : 0.13))),faint:c.map(x=>rgb(mix(x,fg,.055))),
+      edge:c.map(x=>rgb(mix(x,ink,.44))), shine:c.map(x=>rgb(mix(x,light,.65)))};
+    return true;
+  }
+
+  // Equations (3.4), (4.1). Entries of y are tau, nu, tangent angle.
+  function curvature(q,v){return (q*(q*q+h*h)-v)/(q*q+v*v+h*h)}
+  function advance(y,ds) {
+    const q=y[0], v=y[1];
+    const l1=curvature(q,v), g1=1+v*l1, f1=-q*l1;
+    const q2=q+ds*g1/2, v2=v+ds*f1/2, l2=curvature(q2,v2), g2=1+v2*l2, f2=-q2*l2;
+    const q3=q+ds*g2/2, v3=v+ds*f2/2, l3=curvature(q3,v3), g3=1+v3*l3, f3=-q3*l3;
+    const q4=q+ds*g3, v4=v+ds*f3, l4=curvature(q4,v4), g4=1+v4*l4, f4=-q4*l4;
+    const dq=ds*(g1+2*g2+2*g3+g4)/6,dv=ds*(f1+2*f2+2*f3+f4)/6;
+    y[0]+=dq;
+    y[1]+=dv;
+    // Keep local increments separately to avoid cancellation in the derivative test.
+    if(y.length>3){y[3]+=dq;y[4]+=dv}
+    y[2]+=ds*(l1+2*l2+2*l3+l4)/6;
+  }
+  const samples=[[],[]];
+  function branch(sign){
+    const b=new Float64Array((count+1)*6),y=[0,A,0],which=sign<0?0:1;
+    let phi=A>0?Math.PI/2:(sign<0?Math.PI:0);
+    samples[which]=[];
+    for(let j=0;j<=count;j++){
+      const q=y[0],v=y[1],theta=y[2],cs=cos(theta),sn=sin(theta);
+      const x=q*cs-v*sn,Y=q*sn+v*cs, n=1/sqrt(h*h+q*q), k=6*j;
+      if(j>0){
+        const a=Math.atan2(Y,x);
+        phi=a+tau*Math.round((phi-a)/tau);
+      }
+      b[k]=x;b[k+1]=Y;b[k+2]=-h*sn*n;b[k+3]=h*cs*n;b[k+4]=-q*n;b[k+5]=phi;
+      if(j<=cut && j%25===0)samples[which].push(y.slice());
+      const m=Math.max(q*q+v*v<.25?12:4,Math.ceil(3*Math.abs(q)));
+      if(j<count)for(let i=0;i<m;i++)advance(y,sign/(freq*m));
+    }
+    return b;
+  }
+
+  // r is strictly increasing along each outward arm. Continue in arclength
+  // until the actual radial limits are reached. No asymptotic spiral fit.
+  function radialArm(sign,target){
+    const y=[0,A,0], knots=[], band=[], tests=[];
+    const levels=Array.from({length:9},(_,i)=>target-1+i/4);
+    let elapsed=0, previous=null, coarse=null, next=0, radius=A;
+    const pack=(q,v,theta,s)=>{
+      const r=Math.hypot(q,v);
+      const phi=r===0?(sign<0?Math.PI:0):theta+Math.atan2(v,q);
+      const a=h/Math.hypot(h,q);
+      return {q,v,theta,s,r,phi,nr:r?a*v/r:0,na:r?a*q/r:0,nz:-q/Math.hypot(h,q)};
+    };
+    function save(p,force){
+      if(force||!previous||Math.abs(p.phi-previous.phi)>=.016||p.r-previous.r>=.016){
+        knots.push(p);previous=p;
+      }
+      if(p.r>=target-1-1e-9 && p.r<=target+1+1e-9){
+        if(force||!coarse||Math.abs(p.phi-coarse.phi)>.105 || p.r-coarse.r>.023 ||Math.abs(p.theta-coarse.theta)>.05){
+          band.push(p);coarse=p;
+        }
+      }
+    }
+    save(pack(0,A,0,0),true);
+    for(let j=0;j<900000 && next<levels.length;j++){
+      const q=y[0],v=y[1],th=y[2],a=Math.abs(q);
+      const ds=sign*(radius<.5 ? .0008 : (a>.2 || radius<4 || (h>2 && radius<12)) ? .003/Math.max(1,a) : Math.min(.12,.006*radius/(1+4*q*q)));
+      advance(y,ds);
+      radius=Math.hypot(y[0],y[1]);
+      if(radius>=levels[next]){
+        let lo=0,hi=1,mid;
+        for(let k=0;k<42;k++){
+          const f=(lo+hi)/2;mid=[q,v,th];advance(mid,ds*f);
+          if(Math.hypot(mid[0],mid[1])<levels[next])lo=f;
+          else hi=f;
+        }
+        const p=pack(...mid,elapsed+ds*(lo+hi)/2);
+        save(p,true);tests.push(mid);next++;
+        if(next===levels.length)break;
+      }
+      elapsed+=ds;
+      const phi=y[2]+Math.atan2(y[1],y[0]);
+      if(Math.abs(phi-previous.phi)>=.016||radius-previous.r>=.016||
+        (next>0 && (Math.abs(phi-coarse.phi)>.105||radius-coarse.r>.023||Math.abs(y[2]-coarse.theta)>.05))){
+        save(pack(y[0],y[1],y[2],elapsed),false);
+      }
+    }
+    if(next<levels.length)throw Error('The requested radial band was not reached.');
+    return {knots,band,tests};
+  }
+  // Independent finite differences at u=0 in the local T,N basis.
+  // Do not insert k, nor use the analytic normal or prescribed trace.
+  function checkNormal(y){
+    const q=y[0],v=y[1],r=Math.hypot(q,v);
+    const step=Math.min(.10,Math.max(.0004,r*.002))/(1+Math.abs(q)*1.6);
+    function offset(j){
+      const p=[q,v,0,0,0];
+      for(let k=0;k<16;k++)advance(p,step*j/16);
+      const s=sin(p[2]), cm=-2*sin(p[2]*.5)**2;
+      return [p[3]+p[0]*cm-p[1]*s,p[4]+p[1]*cm+p[0]*s];
+    }
+    const m2=offset(-2),m=offset(-1),p=offset(1),p2=offset(2);
+    const d=i=>(m2[i]-8*m[i]+8*p[i]-p2[i])/(12*step);
+    const dd=i=>(-m2[i]+16*m[i]+16*p[i]-p2[i])/(12*step*step);
+    const x=d(0),y1=d(1),E=x*x+y1*y1,F=q*y1-v*x,G=r*r+h*h;
+    const J=x*q+y1*v,det=h*h*E+J*J,norm=sqrt(det);
+    const L=h*(x*dd(1)-y1*dd(0))/norm,M=h*E/norm,N=h*F/norm;
+    const trace=(G*L-2*F*M+E*N)/det,velocity=h*J/norm;
+    return {r,trace,velocity,err:Math.abs(trace-velocity)};
+  }
+  function verify(){
+    let worst=0;
+    const lines=[];
+    for(let i=0;i<2;i++){
+      const list=mode==='core'?samples[i]:outer[i].tests;
+      const tests=list.map(checkNormal);
+      for(const v of tests)worst=Math.max(worst,v.err);
+      const v=tests[mode==='core'?8:4];
+      lines.push('<tr><td>'+(i?'s &gt; 0':'s &lt; 0')+'</td><td>'+v.r.toFixed(3)+'</td><td>'+v.trace.toFixed(7)+'</td><td>'+v.velocity.toFixed(7)+'</td><td>'+v.err.toExponential(1)+'</td></tr>');
+    }
+    byId('checks').innerHTML=lines.join('');
+    byId('err').textContent='Max. sampled residual  '+worst.toExponential(2);
+    byId('sampleDesc').textContent=mode==='core'?
+      'The check covers 33 points spaced by 0.25 in arclength, including the closest point. The table shows the two samples at s = ±2.':
+      'The check covers nine radii on each arm, spaced by 0.25. The table compares the two arms at r = '+focusR+'.';
+  }
+  const radius = (b,i) => Math.hypot(b[i*6],b[i*6+1]);
+  // Both radial coordinates strictly increase away from s=0. Interpolate
+  // the two polar angles at common radii to locate actual arm crossings.
+  function findCrossings(){
+    const out=[];
+    if(A===0) return out;
+    let idx=[0,0], r=A, diff=0, phi=Math.PI/2;
+    for(let n=0; n<2*count && idx[0]<count && idx[1]<count; n++){
+      const r0=radius(arms[0],idx[0]+1), r1=radius(arms[1],idx[1]+1);
+      const next=Math.min(r0,r1);
+      function at(b,i){
+        let a=radius(b,i), d=radius(b,i+1)-a;
+        return b[i*6+5]+(b[i*6+11]-b[i*6+5])*(d>0 ? (next-a)/d : 0);
+      }
+      const u=at(arms[0],idx[0]), w=at(arms[1],idx[1]), D=u-w;
+      const k0=Math.floor(diff/tau), k1=Math.floor(D/tau);
+      if(k1!==k0 && r>A){
+        let frac=(Math.max(k0,k1)*tau-diff)/(D-diff);
+        const angle=phi+frac*(u-phi), scale=r+frac*(next-r);
+        out.push([scale*cos(angle),scale*sin(angle)]);
+      }
+      if (r0<=r1) idx[0]++;
+      if (r1<=r0) idx[1]++;
+      diff=D; phi=u; r=next;
+    }
+    return out;
+  }
+  function geometry(){
+    if(mode!=='core'){prepareOuter();verify();dirty=false;return;}
+    arms=[branch(-1),branch(1)];
+    R=Math.max(...arms.map(b=>radius(b,cut)));
+    Rall=Math.max(...arms.map(b=>radius(b,count)));
+    height=Math.min(1.95*R,4*tau*h);
+    crossings=findCrossings();verify();
+    space.setAttribute('aria-label','Surface for pitch '+h+' and minimum radius '+A+', showing arclength from −4 to 4. Drag to orbit the view.');
+    plane.setAttribute('aria-label','Section at z equals zero. Minimum radius '+A+'. '+crossings.length+' arm crossing'+(crossings.length===1?'':'s')+' in the displayed arclength interval from minus 35 to 35.');
+    dirty=false;
+  }
+  function arrange(canvas,ratio){
+    const w=canvas.clientWidth, he=canvas.clientHeight;
+    if(w<80 || he<80) return null;
+    const W=Math.round(w*ratio), H=Math.round(he*ratio);
+    if(canvas.width!==W || canvas.height!==H){ canvas.width=W; canvas.height=H; }
+    const ctx=canvas.getContext('2d');
+    if(!ctx)throw new Error('2D drawing unavailable');
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,w,he);
+    ctx.lineCap='round';ctx.lineJoin='round';ctx.font=theme.font;
+    ctx.textBaseline='middle';ctx.textAlign='center';
+    return {ctx,w,he,W,H};
+  }
+  function line(c,x,y,X,Y,color,l=1){
+    c.strokeStyle=color; c.lineWidth=l;
+    c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);c.stroke();
+  }
+  function point(c,x,y,r,fill,edge,width=1.5){
+    if(!(r>0))return;
+    c.beginPath(); c.arc(x,y,r,0,tau);
+    if(fill){c.fillStyle=fill;c.fill()}
+    if(edge){c.strokeStyle=edge;c.lineWidth=width;c.stroke()}
+  }
+  function scaleBar(c,x,y,scale){
+    const len=scale>70 ? 0.5 : 1;
+    const pixels=scale*len;
+    c.fillStyle=theme.text;
+    line(c,x,y,x+pixels,y,theme.text,1.3);
+    for(const j of [0,pixels]) line(c,x+j,y-3,x+j,y+3,theme.text,1.3);
+    c.fillText(String(len),x+pixels/2,y-11);
+  }
+  function section(){
+    if(mode!=='core')return farSection();
+    const size=arrange(plane,Math.min(2,960/Math.max(1,plane.clientWidth,plane.clientHeight)));
+    if(!size)return;
+    const {ctx:c,w,he}=size;
+    const cx=w/2, cy=he/2+2, sc=(Math.min(w,he)/2-22)/Rall, range=sc*Rall;
+    const ct=cos(t),st=sin(t);
+    function map(x,y){return [cx+sc*(x*ct-y*st),cy-sc*(y*ct+x*st)]}
+    for(let j=1;j<=Rall;j++)point(c,cx,cy,j*sc,null,theme.soft,.85);
+    line(c,cx-range-5,cy,cx+range+5,cy,theme.guide);
+    line(c,cx,cy+range+5,cx,cy-range-5,theme.guide);
+    c.fillStyle=theme.text;c.fillText('x',cx+range+14,cy);c.fillText('y',cx,cy-range-14);
+    const [mx,my]=map(0,A);
+    if(A>0){
+      c.setLineDash([3,3]);point(c,cx,cy,A*sc,null,theme.text,1);
+      c.setLineDash([]);line(c,cx,cy,mx,my,theme.text,1.4);
+      point(c,cx,cy,2.4,theme.text);
+    }
+    for(const outer of [true,false]){
+      arms.forEach((b,id)=>{
+        const from=outer?cut:0, to=outer?count:cut;
+        c.beginPath();
+        for(let i=from;i<=to;i+=2){
+          const p=i*6;
+          c.lineTo(cx+sc*(b[p]*ct-b[p+1]*st),cy-sc*(b[p+1]*ct+b[p]*st));
+        }
+        c.lineWidth=outer?1.85:3.6;
+        c.globalAlpha=outer ? 0.83 : 1;
+        c.setLineDash(outer?[5.2,3]:[]);
+        c.strokeStyle=outer?theme.faint[id]:theme.arm[id];c.stroke();
+        c.setLineDash([]);c.globalAlpha=1;
+      });
+    }
+    for(const p of crossings){
+      const [x,y]=map(...p); point(c,x,y,4,theme.bg,theme.fg,1.45);
+    }
+    point(c,mx,my,4.7,theme.fg,theme.bg,1.7);
+    scaleBar(c,9,he-12,sc);
+  }
+  // Orthographic surface renderer. Use the true surface normal on both
+  // sides and a depth buffer, including when the immersion crosses itself.
+  let W=0, H=0, depth, shade, ss, uu, pixels, image;
+  function buffers(c,w,he){
+    if(W===w && H===he)return;
+    W=w; H=he;
+    depth=new Float32Array(W*H);
+    shade=new Float32Array(W*H);
+    ss=new Float32Array(W*H);
+    uu=new Float32Array(W*H);
+    image=c.createImageData(W,H);
+    pixels=new Uint32Array(image.data.buffer);
+  }
+  const vtx=new Float64Array((2*cut+1)*12);
+  function tri(i,j,k){
+    const b=vtx, x=b[i], y=b[i+1], e=b[j]-x, f=b[j+1]-y, g=b[k]-x, l=b[k+1]-y;
+    const det=e*l-f*g;
+    if(Math.abs(det)<.00001)return;
+    const loX=Math.max(0,Math.ceil(x+Math.min(0,e,g))), hiX=Math.min(W-1,Math.floor(x+Math.max(0,e,g)));
+    const loY=Math.max(0,Math.ceil(y+Math.min(0,f,l))), hiY=Math.min(H-1,Math.floor(y+Math.max(0,f,l)));
+    const du=l/det, dv=-f/det, ru=-g/det,rv=e/det;
+    const z=b[i+2], dz1=b[j+2]-z, dz2=b[k+2]-z;
+    const a=b[i+3], da1=b[j+3]-a, da2=b[k+3]-a;
+    const s=b[i+4], ds1=b[j+4]-s, ds2=b[k+4]-s;
+    const o=b[i+5], do1=b[j+5]-o, do2=b[k+5]-o;
+    for(let py=loY;py<=hiY;py++){
+      let u=(loX-x)*du+(py-y)*ru, v=(loX-x)*dv+(py-y)*rv;
+      for(let px=loX,p=loX+py*W;px<=hiX;px++,p++,u+=du,v+=dv){
+        if(u<-.000001 || v<-.000001 || u+v>1.000001) continue;
+        const angle=o+u*do1+v*do2;
+        if(mode!=='core' && (angle>t || angle<t-height/h))continue;
+        const d=z+u*dz1+v*dz2;
+        if(d<=depth[p])continue;
+        depth[p]=d; shade[p]=a+u*da1+v*da2;
+        ss[p]=s+u*ds1+v*ds2; uu[p]=angle;
+      }
+    }
+  }
+  function finish(ratio,fast,step){
+    const ramps=theme.ramps, size=W*H, span=Math.round(6*ratio);
+    const diag=Math.round(.73*span);
+    const delta=[1,-1,W,-W,1+W,1-W,-1+W,-1-W];
+    const far=[span,-span,span*W,-span*W,diag*(W+1),diag*(1-W),diag*(W-1),-diag*(1+W)];
+    const lineW=ratio*.34;
+    for(let p=0;p<size;p++){
+      const z=depth[p];if(z < -1e6) continue;
+      let value=shade[p], rim=0, shadow=0;
+      const s=ss[p], u=uu[p];
+      const ds=Math.max(Math.abs(s-ss[p-1]),Math.abs(s-ss[p+1]),Math.abs(s-ss[p-W]),Math.abs(s-ss[p+W]),.00001);
+      const dt=Math.max(Math.abs(u-uu[p-1]),Math.abs(u-uu[p+1]),Math.abs(u-uu[p-W]),Math.abs(u-uu[p+W]),.00001);
+      const sd=Math.abs(s-.5*Math.round(s*2))/ds;
+      const td=Math.abs(u-step*Math.round(u/step))/dt;
+      if(ds<.15) value-=26*clamp(lineW+.5-sd,0,1);
+      if(dt<.33*step){
+        const accent = Math.round(u/step)%6===0;
+        if(accent){
+          value-=74*clamp(1.45*ratio+.5-td,0,1);
+          value+=(236-value)*clamp(.85*ratio+.5-td,0,1);
+        }else value-=48*clamp(lineW+.65-td,0,1);
+      }
+      for(let r=0;r<4;r++){
+        const d=depth[p+delta[r]]-z;
+        if(d< -7*ratio) rim++;
+        if(d>7*ratio)shadow+=.5;
+      }
+      if(!fast){
+        for(let r=0;r<8;r++){
+          const d=depth[p+far[r]]-z;
+          if(d>span*.7) shadow+=Math.min(1,(d/span-.7)*.65);
+        }
+      }
+      value-=shadow*5.8;
+      if(rim>0) value*=.55;
+      if(Math.abs(s)<.95*ratio*ds && ds<.14)value*=.58;
+      pixels[p]=ramps[s<0?0:1][clamp(Math.round(value),0,255)];
+    }
+  }
+  function surface(fast){
+    if(mode!=='core')return farSurface(fast);
+    const ratio=Math.min(fast?1.18:2,(fast?500:960)/Math.max(1,space.clientWidth,space.clientHeight));
+    const size=arrange(space,ratio); if(!size) return;
+    const {ctx:c,w,he}=size;
+    buffers(c,size.W,size.H); pixels.fill(0);depth.fill(-1e8);
+    const cb=cos(elev), sb=sin(elev), ca=cos(yaw), sa=sin(yaw);
+    const sc=Math.min((w-28)/(2*R),(he-29)/(height*cb+2*R*sb)), px=sc*ratio;
+    const cx=w/2, cy=he/2, top=cy-height*cb*sc/2;
+    const stepsize=fast?(h<.25 && A<.2?4:8):(h<.25 && A<.2?2:4), n=2*cut/stepsize+1, stride=n*6;
+    const angular=height/h, rows=Math.ceil(angular*(fast?12:21));
+    const meshStep=tau/(6*Math.max(1,Math.round(2*h)));
+    // The window -height <= z <= 0 stays fixed. The material screw
+    // coordinate u=t+z/h has z=h(u-t), so each mesh line translates down.
+    for(let j=0;j<=rows;j++){
+      const frac=j/rows, u=t-angular*frac, z=height*(.5-frac);
+      const C=cos(u+yaw), S=sin(u+yaw);
+      const start=(j%2)*stride, last=stride-start;
+      for(let i=0;i<n;i++){
+        const idx=i*stepsize-cut, b=arms[idx>0?1:0], k=6*Math.abs(idx);
+        const x=b[k]*C-b[k+1]*S, y=b[k]*S+b[k+1]*C;
+        const nx=b[k+2]*C-b[k+3]*S, ny=b[k+2]*S+b[k+3]*C;
+        const vert=sb*ny+cb*b[k+4], view=-cb*ny+sb*b[k+4];
+        const face=view<0?-1:1;
+        const light=face*(-.46*nx+.72*vert+.52*view);
+        const spec=face*(-.264*nx+.412*vert+.872*view);
+        const other=face*(.845*nx+.32*vert+.427*view);
+        const d=-cb*y+sb*z;
+        const shadeV=83+86*light+42*Math.pow(Math.max(0,spec),19)
+                    +45*Math.pow(Math.max(0,other),5)+21*Math.abs(view)
+                    +20*d/R+19*(.5-frac);
+        const ptr=start+6*i;
+        vtx[ptr]=(cx+x*sc)*ratio; vtx[ptr+1]=(cy-(y*sb+z*cb)*sc)*ratio;
+        vtx[ptr+2]=d*px; vtx[ptr+3]=shadeV; vtx[ptr+4]=idx/freq; vtx[ptr+5]=u;
+        if(j && i){
+          const q=last+6*i;
+          tri(q-6,q,ptr);tri(q-6,ptr,ptr-6);
+        }
+      }
+    }
+    finish(ratio,fast,meshStep);
+    c.putImageData(image,0,0);
+    c.save();c.globalCompositeOperation='destination-over';
+    c.setLineDash([3,4]);
+    line(c,cx,top-9,cx,cy+height*cb*sc/2+10,theme.guide,1.2);
+    c.restore();
+    // The exposed edge at z=0 is exactly the solid part of the planar view.
+    const C=cos(t+yaw), S=sin(t+yaw);
+    if(elev>.06){
+      arms.forEach((b,id)=>{
+        c.beginPath();
+        for(let i=0;i<=cut;i+=2){
+          const x=b[i*6],y=b[i*6+1];
+          c.lineTo(cx+sc*(x*C-y*S),top-sc*sb*(x*S+y*C));
+        }
+        c.strokeStyle=theme.edge[id];c.lineWidth=3.2;c.stroke();
+        c.strokeStyle=theme.shine[id];c.lineWidth=1.4;c.stroke();
+      });
+      point(c,cx-sc*A*S,top-sc*sb*A*C,4.7,theme.fg,theme.bg,1.7);
+    }
+    const d=clamp(w*.059,16,24), ox=d+19, oy=he-d-19;
+    c.fillStyle=theme.text;
+    const vectors=[[ca,-sa*sb,'x'],[-sa,-ca*sb,'y'],[0,-cb,'z']];
+    const used=[];
+    for(const [a,b,label] of vectors){
+      const x=ox+d*a,y=oy+d*b;
+      line(c,ox,oy,x,y,theme.text,1.3);
+      const len=Math.max(.1,Math.hypot(a,b)), X=x+10*a/len,Y=y+10*b/len;
+      if(Math.hypot(X-ox,Y-oy)>12 && !used.some(p=>Math.hypot(X-p[0],Y-p[1])<13)){
+        c.fillText(label,X,Y);used.push([X,Y]);
+      }
+    }
+    point(c,ox,oy,2.2,theme.text);
+    scaleBar(c,w-11-sc*(sc>70 ? 0.5 : 1),he-12,sc);
+  }
+  // The two outer views cut the same immersion using a physical radial
+  // interval and a world azimuth. The small window is translated in the
+  // image only; distances in x, y and z are kept at the same scale.
+  function bounds(){
+    return mode==='patch'?[-halfSpan/focusR,halfSpan/focusR]:[-Math.PI/4,5*Math.PI/4];
+  }
+  function bandTraces(list,callback,phase=t){
+    const [L,U]=bounds();
+    for(let i=1;i<list.length;i++){
+      const p=list[i-1],q=list[i];
+      const a=p.phi+phase,b=q.phi+phase,d=b-a;
+      for(let j=Math.ceil((Math.min(a,b)-U)/tau);j<=Math.floor((Math.max(a,b)-L)/tau);j++){
+        const lo=L+j*tau,hi=U+j*tau;
+        const u=clamp(a,lo,hi),v=clamp(b,lo,hi);
+        const r=p.r+(q.r-p.r)*(d?(u-a)/d:0),s=p.r+(q.r-p.r)*(d?(v-a)/d:1);
+        callback(r*cos(u),r*sin(u),s*cos(v),s*sin(v));
+      }
+    }
+  }
+  function farSection(){
+    const size=arrange(plane,Math.min(2,960/Math.max(1,plane.clientWidth,plane.clientHeight)));
+    if(!size)return;
+    const {ctx:c,w,he}=size,detail=mode==='patch';
+    const sc=detail?Math.min((he-64)/3.55,(w-66)/2.75):(Math.min(w,he)-50)/(2*(focusR+1));
+    const cx=w/2,cy=he/2,X=x=>cx+sc*(x-(detail?focusR:0)),Y=y=>cy-sc*y;
+    c.fillStyle=theme.text;
+    if(detail){
+      for(let k=-2;k<=2;k++){
+        const r=focusR+k*.5;
+        line(c,X(r),Y(-1.72),X(r),Y(1.72),theme.soft);
+        if(k%2===0)c.fillText(String(r),X(r),Y(-1.72)+15);
+      }
+      for(let k=-3;k<=3;k++){
+        line(c,X(focusR-1.22),Y(k*.5),X(focusR+1.22),Y(k*.5),k===0?theme.guide:theme.soft);
+        if(k%2===0)c.fillText(String(k*.5),X(focusR-1.22)-13,Y(k*.5));
+      }
+      c.fillText('x',X(focusR+1.22)+12,Y(-1.72)+15);
+      c.fillText('y',X(focusR-1.22)-13,Y(1.72)-8);
+    }else{
+      for(let i=5;i<=focusR;i+=5)point(c,cx,cy,i*sc,null,theme.soft,1);
+      line(c,X(-focusR-1),cy,X(focusR+1),cy,theme.guide);
+      line(c,cx,Y(-focusR-1),cx,Y(focusR+1),theme.guide);
+      c.fillText('x',X(focusR+1)+12,cy);c.fillText('y',cx,Y(focusR+1)-12);
+      const ct=cos(t),st=sin(t);
+      for(let j=0;j<2;j++){
+        c.beginPath();
+        for(const p of outer[j].knots){
+          const x=p.r*cos(p.phi),y=p.r*sin(p.phi);
+          c.lineTo(X(x*ct-y*st),Y(y*ct+x*st));
+        }
+        c.strokeStyle=theme.arm[j];c.globalAlpha=.39;c.lineWidth=1.05;c.stroke();c.globalAlpha=1;
+      }
+      point(c,cx,cy,2.3,theme.text);
+      point(c,X(-A*st),Y(A*ct),3.6,theme.fg,theme.bg);
+      c.fillText('5',X(-focusR+1.5),he-20);
+      line(c,X(-focusR-1),he-9,X(-focusR+4),he-9,theme.text,1.5);
+    }
+    const [lo,hi]=bounds();
+    for(const rad of [focusR-1,focusR+1]){
+      c.beginPath();c.arc(X(0),Y(0),sc*rad,-hi,-lo);
+      c.strokeStyle=theme.guide;c.lineWidth=1;c.stroke();
+    }
+    for(const a of [lo,hi])line(c,X((focusR-1)*cos(a)),Y((focusR-1)*sin(a)),X((focusR+1)*cos(a)),Y((focusR+1)*sin(a)),theme.text,1);
+    outer.forEach((arm,id)=>{
+      c.beginPath();
+      let lx=NaN,ly=NaN;
+      bandTraces(arm.fine,(x,y,u,v)=>{
+        if(!(Math.abs(x-lx)+Math.abs(y-ly)<1e-5))c.moveTo(X(x),Y(y));
+        c.lineTo(X(u),Y(v));lx=u;ly=v;
+      });
+      c.lineWidth=detail?2.6:clamp(sc*.13,1.1,2.2);c.strokeStyle=theme.arm[id];c.stroke();
+    });
+  }
+  function farSurface(fast){
+    const detail=mode==='patch', maxSize=fast?440:920;
+    const ratio=Math.min(fast?1.1:2,maxSize/Math.max(1,space.clientWidth,space.clientHeight));
+    const size=arrange(space,ratio); if(!size)return;
+    const {ctx:c,w,he}=size;
+    buffers(c,size.W,size.H);pixels.fill(0);depth.fill(-1e8);
+    const cb=cos(elev),sb=sin(elev),ca=cos(yaw),sa=sin(yaw);
+    const dx=detail?1.11:focusR+1,dy=detail?halfSpan*(1+1/focusR):focusR+1;
+    const ex=detail?dx*Math.abs(ca)+dy*Math.abs(sa):dx;
+    const ey=detail?dx*Math.abs(sa)+dy*Math.abs(ca):dy;
+    const scale=Math.min((w-35)/(2*ex),(he-44)/(height*cb+2*ey*sb)), px=scale*ratio;
+    const cx=w/2,cy=he/2,ox=detail?focusR:0;
+    const [lo,hi]=bounds(), intervals=detail?(fast?15:36):(fast?108:216), da=(hi-lo)/intervals;
+    const C=[],S=[];
+    for(let i=0;i<=intervals;i++){C.push(cos(lo+i*da+yaw));S.push(sin(lo+i*da+yaw))}
+    const bottom=t-height/h;
+    function vertex(i,p,j,k,sign){
+      const u=lo+j*da+k*tau-p.phi, z=height/2+h*(u-t);
+      const x=p.r*C[j]-ox*ca, y=p.r*S[j]-ox*sa;
+      const nx=p.nr*C[j]-p.na*S[j],ny=p.nr*S[j]+p.na*C[j];
+      const vert=sb*ny+cb*p.nz,view=-cb*ny+sb*p.nz;
+      const face=view<0?-1:1, light=face*(-.46*nx+.72*vert+.52*view);
+      const spec=face*(-.264*nx+.412*vert+.872*view);
+      const d=-cb*y+sb*z;
+      vtx[i]=(cx+x*scale)*ratio;vtx[i+1]=(cy-(y*sb+z*cb)*scale)*ratio;
+      vtx[i+2]=d*px;
+      vtx[i+3]=91+82*light+36*Math.pow(Math.max(0,spec),18)+19*Math.abs(view)+18*d/ey+26*z/height;
+      vtx[i+4]=sign*(p.r-focusR+2);vtx[i+5]=u;
+    }
+    // alpha = phi(s)+u mod 2π. Enumerate every intersecting sheet.
+    // One strip joins neighboring radial samples at common azimuth values.
+    for(let id=0;id<2;id++){
+      const band=outer[id].band, sign=id===0?-1:1;
+      const jump=fast?2:1;
+      for(let i=0;i<band.length-1;i+=jump){
+        const p=band[i],q=band[Math.min(i+jump,band.length-1)];
+        const start=Math.min(p.phi,q.phi)+bottom,end=Math.max(p.phi,q.phi)+t;
+        for(let k=Math.ceil((start-hi)/tau);k<=Math.floor((end-lo)/tau);k++){
+          const a=Math.max(0,Math.floor((start-lo-k*tau)/da)),b=Math.min(intervals,Math.ceil((end-lo-k*tau)/da));
+          for(let j=a;j<=b;j++){
+            const v=12*(j%2), prev=12-v;
+            vertex(v,p,j,k,sign);vertex(v+6,q,j,k,sign);
+            if(j>a){tri(prev,prev+6,v+6);tri(prev,v+6,v)}
+          }
+        }
+      }
+    }
+    finish(ratio,fast,tau/(6*Math.max(1,Math.round(2*h))));
+    c.putImageData(image,0,0);
+    const top=cy-height*cb*scale*.5;
+    function X(x,y){return cx+scale*((x-ox)*ca-y*sa)}
+    function Y(x,y){return top-scale*sb*((x-ox)*sa+y*ca)}
+    for(let id=0;id<2;id++){
+      c.beginPath();
+      let lx=NaN,ly=NaN;
+      bandTraces(outer[id].fine,(x,y,u,v)=>{
+        if(!(Math.abs(lx-x)+Math.abs(ly-y)<1e-5))c.moveTo(X(x,y),Y(x,y));
+        c.lineTo(X(u,v),Y(u,v));lx=u;ly=v;
+      });
+      c.strokeStyle=theme.edge[id];c.lineWidth=detail?2.35:1.25;c.stroke();
+      c.strokeStyle=theme.shine[id];c.lineWidth=detail?1.12:.62;c.stroke();
+    }
+    c.fillStyle=theme.text;
+    const length=detail?1:5;
+    line(c,11,he-10,11+length*scale,he-10,theme.text,1.4);
+    for(const x of [11,11+length*scale])line(c,x,he-13,x,he-7,theme.text,1.4);
+    c.fillText(String(length),11+length*scale/2,he-22);
+  }
+  function applyRegion(){
+    const core=mode==='core',detail=mode==='patch';
+    zoom.hidden=core;zone.hidden=!core;
+    for(const m of modes)m.setAttribute('aria-pressed',String(m.dataset.mode===mode));
+    for(const l of document.querySelectorAll('.nearLabel'))l.hidden=!core;
+    byId('rangeCaption').hidden=core;
+    byId('leftTitle').textContent=core?'Translating surface':detail?'Local surface patch':'Annulus with a quarter removed';
+    byId('rightTitle').textContent=detail?'Local section at z = 0':'Section at z = 0';
+    byId('foot').textContent=core?'Drag to rotate the view. Dashed arms extend to |s| = 35.':detail?
+      'The patch is centered on the positive x-axis. Both views use the same radial and angular limits.':
+      'Pale curves show the rest of the section. The cut reveals the layers within the annulus.';
+  }
+  function prepareOuter(){
+    if(!outer || before!==[h,A,focusR].join('/')){
+      outer=[radialArm(-1,focusR),radialArm(1,focusR)];
+      before=[h,A,focusR].join('/');
+      for(const path of outer)path.fine=path.knots.filter(p=>p.r>=focusR-1-1e-9);
+    }
+    height=Math.min(mode==='patch'?2.75:focusR*1.10,tau*h*3);
+    const text=(focusR-1)+' ≤ r ≤ '+(focusR+1)+'   ·   −'+height.toFixed(2)+' ≤ z ≤ 0';
+    byId('rangeCaption').textContent=text;
+    space.setAttribute('aria-label',mode==='patch'?'Magnified outer sector, '+text:'Three-quarter annulus, '+text);
+    plane.setAttribute('aria-label','Horizontal section of the two spiral arms at radii '+(focusR-1)+' to '+(focusR+1)+'.');
+  }
+
+  // A second drawing route keeps the same ODE solution and camera when the
+  // host cannot allocate a canvas or allow direct pixel operations.
+  function drawLines(){
+    const w=space.clientWidth, he=space.clientHeight, pw=plane.clientWidth, ph=plane.clientHeight;
+    const fg='var(--foreground)', bg='var(--background)', minor='var(--muted-foreground)';
+    const inks=['var(--viz-series-1)','var(--viz-series-2)'];
+    const svgNS='http://www.w3.org/2000/svg';
+    function begin(el,width,high){
+      while(el.firstChild)el.removeChild(el.firstChild);
+      el.setAttribute('viewBox','0 0 '+width+' '+high);
+      el.style.display='block';
+    }
+    function add(target,type,attrs){
+      const elem=document.createElementNS(svgNS,type);
+      for(const key of Object.keys(attrs))elem.setAttribute(key,attrs[key]);
+      target.appendChild(elem);
+      return elem;
+    }
+    function path(target,pts,color,width,opacity,dashed){
+      const el=add(target,'path',{d:pts.join(' '),fill:'none',stroke:color,
+        'stroke-width':width,opacity:opacity,'stroke-linecap':'round','stroke-linejoin':'round'});
+      if(dashed)el.setAttribute('stroke-dasharray','5 3');
+    }
+    function marker(target,x,y,fill,stroke){
+      add(target,'circle',{cx:x,cy:y,r:4.3,fill:fill,stroke:stroke,'stroke-width':1.5});
+    }
+    function xy(x,y){return x.toFixed(2)+','+y.toFixed(2)}
+    function pair(pts,x,y){pts.push((pts.length?'L':'M')+xy(x,y))}
+    space.style.opacity=plane.style.opacity='0';
+    begin(wire,w,he);begin(profile,pw,ph);
+    const cb=cos(elev), sb=sin(elev);
+    if(mode!=='core'){
+      const detail=mode==='patch',ca=cos(yaw),sa=sin(yaw),ox=detail?focusR:0;
+      const dx=detail?1.11:focusR+1,dy=detail?halfSpan*(1+1/focusR):focusR+1;
+      const ex=detail?dx*Math.abs(ca)+dy*Math.abs(sa):dx;
+      const ey=detail?dx*Math.abs(sa)+dy*Math.abs(ca):dy;
+      const sc=Math.min((w-35)/(2*ex),(he-44)/(height*cb+2*ey*sb));
+      const k=detail?Math.min((ph-64)/3.55,(pw-66)/2.75):(Math.min(pw,ph)-50)/(2*(focusR+1));
+      const map=(x,y)=>xy(pw/2+(x-ox)*k,ph/2-y*k);
+      const project=(x,y,z)=>xy(w/2+sc*((x-ox)*ca-y*sa),he/2-sc*((x-ox)*sa*sb+y*ca*sb+cb*(z+height/2)));
+      const [L,U]=bounds();
+      for(const r of [focusR-1,focusR+1]){
+        const pts=[];
+        for(let i=0;i<=180;i++){
+          const a=L+(U-L)*i/180;
+          pts.push((i?'L':'M')+map(r*cos(a),r*sin(a)));
+        }
+        path(profile,pts,minor,1,.7);
+      }
+      outer.forEach((arm,id)=>{
+        if(!detail){
+          const pts=arm.knots.map((p,i)=>(i?'L':'M')+map(p.r*cos(p.phi+t),p.r*sin(p.phi+t)));
+          path(profile,pts,inks[id],1,.35);
+        }
+        for(let j=10;j>=0;j--){
+          const z=-height*j/10,pts=[],plan=[];
+          let last='';
+          bandTraces(arm.fine,(x,y,u,v)=>{
+            const start=project(x,y,z);
+            if(start!==last){pts.push('M'+start);if(!j)plan.push('M'+map(x,y))}
+            last=project(u,v,z);pts.push('L'+last);
+            if(!j)plan.push('L'+map(u,v));
+          },t+z/h);
+          path(wire,pts,inks[id],j?1:2.2,j?0.45:1);
+          if(!j)path(profile,plan,inks[id],detail?2.5:1.4,1);
+        }
+      });
+      return;
+    }
+    const sc=Math.min((w-28)/(2*R),(he-29)/(height*cb+2*R*sb));
+    const top=he/2-height*cb*sc/2, cx=pw/2, cy=ph/2;
+    const flat=(Math.min(pw,ph)/2-22)/Rall, span=flat*Rall;
+    const ct=cos(t),st=sin(t);
+    path(wire,['M'+xy(w/2,top-8),'L'+xy(w/2,he-top+8)],minor,1,.65,true);
+    for(let i=1;i<=Rall;i++)
+      add(profile,'circle',{cx,cy,r:i*flat,fill:'none',stroke:minor,opacity:.3});
+    path(profile,['M'+xy(cx-span,cy),'L'+xy(cx+span,cy),'M'+xy(cx,cy-span),'L'+xy(cx,cy+span)],minor,1,.7);
+    add(profile,'text',{x:cx+span+5,y:cy+4,fill:fg,class:'text-small'}).textContent='x';
+    add(profile,'text',{x:cx-4,y:cy-span-5,fill:fg,class:'text-small'}).textContent='y';
+    if(A>0){
+      add(profile,'circle',{cx,cy,r:A*flat,fill:'none',stroke:minor,'stroke-dasharray':'3 3'});
+      path(profile,['M'+xy(cx,cy),'L'+xy(cx-flat*A*st,cy-flat*A*ct)],fg,1.3,.75);
+    }
+    const sweep=height/h;
+    const cuts=Math.min(50,Math.max(14,Math.ceil(sweep*4)));
+    const along=Math.ceil(sweep*14);
+    arms.forEach((b,id)=>{
+      function surfacePoint(list,i,u,down){
+        const x=b[6*i], y=b[6*i+1], C=cos(yaw+u), S=sin(yaw+u);
+        pair(list,w/2+sc*(x*C-y*S),top+sc*(down*cb-sb*(x*S+y*C)));
+      }
+      const horizontal=[],helices=[];
+      for(let j=1;j<=cuts;j++){
+        const down=height*j/cuts, points=[];
+        for(let i=0;i<=cut;i+=8)surfacePoint(points,i,t-down/h,down);
+        horizontal.push(points.join(' '));
+      }
+      for(let i=0;i<=cut;i+=40){
+        const points=[];
+        for(let j=0;j<=along;j++)surfacePoint(points,i,t-sweep*j/along,height*j/along);
+        helices.push(points.join(' '));
+      }
+      path(wire,horizontal,inks[id],.95,.56);
+      path(wire,helices,inks[id],1.25,.78);
+      const rim=[];
+      for(let i=0;i<=cut;i+=4)surfacePoint(rim,i,t,0);
+      path(wire,rim,bg,5,1);path(wire,rim,inks[id],3,1);
+      for(const isOuter of [true,false]){
+        const pts=[];
+        for(let i=isOuter?cut:0;i<=(isOuter?count:cut);i+=5){
+          const x=b[6*i],y=b[6*i+1];
+          pair(pts,cx+flat*(x*ct-y*st),cy-flat*(x*st+y*ct));
+        }
+        path(profile,pts,inks[id],isOuter?1.9:3.6,isOuter ? 0.86 : 1,isOuter);
+      }
+    });
+    for(const [x,y] of crossings)marker(profile,cx+flat*(x*ct-y*st),cy-flat*(x*st+y*ct),bg,fg);
+    marker(profile,cx-flat*A*st,cy-flat*A*ct,fg,bg);
+    marker(wire,w/2-sc*A*sin(yaw+t),top-sc*sb*A*cos(yaw+t),fg,bg);
+  }
+  function writeText(selector,value) {
+    const el=get(selector);
+    if(el && el.textContent!==value)el.textContent=value;
+  }
+  function labels(){
+    writeText('.hh-t',t.toFixed(2));
+    writeText('.hh-drop',(h*t<.005?'':'−')+(h*t).toFixed(2));
+    writeText('.hh-turn',Math.round(t*360/tau)+'°');
+  }
+  function state(){
+    writeText('.hh-state','Time '+t.toFixed(2)+'. Downward shift '+(h*t).toFixed(2)+'. Section rotated '+Math.round(t*360/tau)+' degrees.');
+  }
+  let waiting=0,refreshPalette=true;
+  function frame(now){
+    token=0;
+    if(root.isConnected===false)return;
+    if(Math.min(space.clientWidth,space.clientHeight,plane.clientWidth,plane.clientHeight)<80){
+      then=0;
+      if(waiting++<90)window.setTimeout(request,60);
+      return;
+    }
+    waiting=0;
+    if(running){
+      if(then) t=Math.min(tau,t+clamp(now-then,0,80)/1000);
+      then=now;
+      if(t>=tau){
+        running=false; play.textContent='Replay flow';then=0;state();
+      }
+    }
+    if(dirty)geometry();
+    if(!vectorOnly){
+      try{
+        if(refreshPalette){
+          vectorOnly=!colors();refreshPalette=false;
+        }
+        if(!vectorOnly){
+          surface(firstDraw || running || dragging!==null || settling!==0);
+          section();
+        }
+      }catch(error){
+        vectorOnly=true;
+      }
+    }
+    if(vectorOnly)drawLines();
+    labels();
+    if(firstDraw) {
+      firstDraw=false;
+      if(!vectorOnly)window.setTimeout(request,130);
+    }
+    if(running)request();
+  }
+  function request(){
+    if(!token)token=clock(frame);
+  }
+  function setParameters(){
+    h=clamp(Number(hControl.value)||1,1/16,5);A=clamp(Number(aControl.value)||0,0,10);
+    writeText('.hh-h-value',h===.0625?'1/16':h===.125?'1/8':String(h));
+    writeText('.hh-a-value',A.toFixed(2));
+    dirty=true;
+    clearTimeout(settling);
+    settling=setTimeout(()=>{settling=0;request()},120);
+    request();
+  }
+  for(const button of modes)button.addEventListener('click',()=>{
+    if(mode===button.dataset.mode)return;
+    camera[mode]=[yaw,elev];
+    mode=button.dataset.mode;
+    [yaw,elev]=camera[mode];dirty=true;applyRegion();request();
+  });
+  focusInput.addEventListener('input',()=>{
+    focusR=Number(focusInput.value);byId('focusValue').textContent=String(focusR);
+    dirty=true;clearTimeout(settling);settling=setTimeout(()=>{settling=0;request()},130);
+    request();
+  });
+  hControl.addEventListener('input',setParameters);
+  aControl.addEventListener('input',setParameters);
+  play.addEventListener('keydown',e=>{
+    if(e.altKey || e.ctrlKey || e.metaKey)return;
+    if(e.key==='ArrowLeft')yaw-=Math.PI/16;
+    else if(e.key==='ArrowRight')yaw+=Math.PI/16;
+    else if(e.key==='ArrowUp')elev=Math.min(Math.PI/2,elev+.1);
+    else if(e.key==='ArrowDown')elev=Math.max(.1,elev-.1);
+    else return;
+    e.preventDefault();request();
+  });
+  play.addEventListener('click',()=>{
+    if(t>=tau)t=0;
+    running=!running;
+    then=0;
+    play.textContent=running?'Pause':t>0?'Resume flow':'Play flow';
+    if(!running)state();
+    request();
+  });
+  space.addEventListener('pointerdown',e=>{
+    if(dragging || e.button!==0)return;
+    try{if(space.setPointerCapture)space.setPointerCapture(e.pointerId)}catch(error){}
+    dragging={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,elev};
+  });
+  space.addEventListener('pointermove',e=>{
+    if(!dragging || dragging.id!==e.pointerId)return;
+    yaw=dragging.yaw+(e.clientX-dragging.x)*5/Math.max(1,space.clientWidth);
+    elev=clamp(dragging.elev+(e.clientY-dragging.y)*3/Math.max(1,space.clientHeight),.1,Math.PI/2);
+    request();
+  });
+  function release(){if(dragging){dragging=null;request()}}
+  space.addEventListener('lostpointercapture',release);
+  window.addEventListener('pointerup',release);
+  window.addEventListener('pointercancel',release);
+  window.addEventListener('blur',release);
+  function resize(){refreshPalette=true;request()}
+  window.addEventListener('resize',resize);
+  request();
+  window.addEventListener('pageshow',resize);
+  if(typeof window.matchMedia==='function'){
+    const mode=window.matchMedia('(prefers-color-scheme: dark)');
+    if(mode && typeof mode.addEventListener==='function')mode.addEventListener('change',resize);
+  }
+})(0);
+</script>
+<footer><span id="foot">Drag to rotate the view. Dashed arms extend to |<i>s</i>| = 35.</span><a href="https://arxiv.org/pdf/1106.4583#page=6" target="_blank" rel="noopener noreferrer">Halldórsson, §4 · Equations (4.1)–(4.2)</a></footer>
+</main>
+</body>
+</html>
