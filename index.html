@@ -57,6 +57,37 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
 #helicoidal-mcf .hh-info{flex:1 1 190px;justify-content:flex-start;gap:5px 18px}
 #helicoidal-mcf .hh-stage{max-height:375px}.hh-playback{gap:10px}.hh-play{min-width:108px}.form-range{height:38px}}
 @media(max-width:580px){.viz-controls{grid-template-columns:1fr;gap:8px}.hh-info{font-size:.88rem}}
+:root{--zeroH:#c71e54;--zeroK:#009e92;--zeroG:#392d93;--orbit:#41617c}
+@media(prefers-color-scheme:dark){:root{--zeroH:#ff739e;--zeroK:#25d4b9;--zeroG:#c8acff;--orbit:#aed0ee}}
+#curveTools,.curveSwitch,.curveSwitch label{display:flex;align-items:center;flex-wrap:wrap}
+#curveTools{justify-content:space-between;border-block:1px solid var(--line);margin-bottom:13px;padding:5px 0;gap:3px 18px}
+.curveSwitch{gap:4px 22px}
+.curveSwitch label{cursor:pointer;gap:8px;font:1.13rem Georgia,serif;min-height:36px}
+.curveSwitch input{width:17px;height:17px;accent-color:var(--accent);margin:0;cursor:pointer}
+.curveSwitch b{width:28px;border-top:4px solid var(--zeroH);border-radius:1px}
+.curveSwitch .markK{border-color:var(--zeroK)}
+.curveSwitch .markG{border-color:var(--zeroG);border-top-style:dashed}
+.curveSwitch input:not(:checked)~*{opacity:.48}
+#proofLink{font-size:.92rem;color:var(--accent);text-underline-offset:3px;padding:4px 0}
+#curveValues{display:flex;justify-content:space-evenly;gap:10px 16px;flex-wrap:wrap;align-items:baseline;font-size:.94rem;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+#curveValues span{display:flex;gap:12px;align-items:baseline}
+#curveValues em{font-style:normal;white-space:nowrap}
+#curveValues strong{color:var(--foreground);font:italic 600 1.15rem Georgia,serif}
+#curveValues i{color:var(--foreground);font-size:1.04rem}
+#curveProof{scroll-margin-top:12px}
+#curveProof .math{line-height:1.7}
+#curveProof p{max-width:90ch}
+@media(max-width:820px){
+
+  #curveTools{justify-content:center}
+  .curveSwitch{gap:3px 14px;justify-content:center}
+  .curveSwitch label{gap:4px;font-size:1rem}
+  .curveSwitch b{width:18px;border-width:3px}
+  .curveSwitch input{width:15px;height:15px}
+  #curveValues{display:grid;justify-content:center;gap:3px;font-size:clamp(.77rem,3.8vw,.9rem)}
+  #curveValues span{display:grid;grid-template-columns:26px minmax(85px,1fr) 82px 89px;gap:3px}
+}
+@media(max-width:625px){.switches{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%}}
 </style>
 </head>
 <body>
@@ -67,12 +98,21 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     <button type="button" data-mode="core" aria-pressed="true">Near minimum</button>
     <button type="button" data-mode="ring" aria-pressed="false">Outer annulus</button>
     <button type="button" data-mode="patch" aria-pressed="false">Outer detail</button>
+    <button type="button" data-mode="special" aria-pressed="false">Special curve</button>
   </div>
   <span class="zone" id="zone">−4 ≤ s ≤ 4</span>
   <label class="zoom" hidden><span>Viewing radius <i>R</i></span>
     <input id="focus" type="range" min="12" max="25" step="1" value="12">
     <output for="focus" id="focusValue">12</output>
   </label>
+</div>
+<div id="curveTools" hidden>
+  <div class="curveSwitch" role="group" aria-label="Special curves to display">
+    <label><input type="checkbox" checked id="zeroH"><b class="markH"></b><span><i>H</i> = 0</span></label>
+    <label><input type="checkbox" checked id="zeroK"><b class="markK"></b><span><i>K</i> = 0</span></label>
+    <label><input type="checkbox" checked id="zeroGrad"><b class="markG"></b><span>∇<sub>Σ</sub><i>H</i> = 0</span></label>
+  </div>
+  <a href="#curveProof" id="proofLink">Why do the last two coincide?</a>
 </div>
 <div id="helicoidal-mcf">
   <div class="hh-pair">
@@ -99,6 +139,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     <span class="nearLabel"><b class="hh-cross"></b>Crossing</span>
     <span class="zone" id="rangeCaption" hidden></span>
   </div>
+  <div id="curveValues" hidden></div>
   <div class="viz-controls">
     <label class="form-label" for="mcf-pitch">
       <span>Pitch <i>h</i> <span class="text-small">(rise per radian)</span></span><span class="tabular-nums hh-h-value">1</span>
@@ -120,6 +161,18 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     <span class="sr-only hh-state" aria-live="polite"></span>
   </div>
 </div>
+<details id="curveProof" hidden>
+  <summary>Why K = 0 and ∇<sub>Σ</sub>H = 0 coincide</summary>
+  <p>Let <i>s</i> be arclength on the generating curve X, with s = 0 at its closest point to the axis. Set τ = X · T, ν = X · N, r = |X| and D = √(τ² + h²). The screw motion preserves both curvatures, so each special value of <i>s</i> gives a whole orbit on the surface.</p>
+  <div class="math">
+    H = −hτ / D &emsp; K = −h²(1 + kν) / D⁴ = −h²τ′ / D⁴<br>
+    dH/ds = −h³τ′ / D³ = hD K &emsp; g<sup>ss</sup> = (r² + h²) / D²<br>
+    <strong>|∇<sub>Σ</sub>H| = h√(r² + h²) |K|</strong>
+  </div>
+  <p>Since h &gt; 0, the parabolic set and the critical set of H agree. Equation (4.2) gives τ′ = D²(1 + τν) / (r² + h²). The two marked points s₋ and s₊ solve 1 + τν = 0 on opposite arms. With this normal, H has its maximum at s₋ and minimum at s₊.</p>
+  <p>To see uniqueness, at any zero of 1 + τν we have k = τ and (1 + τν)′ = −τ³. Thus each arm admits at most one zero. If there were none, |τ| would increase outwards from zero, while ν tends to the opposite infinity on that arm (Lemma 4.4). Their product would have to cross −1.</p>
+  <p>H vanishes only at τ = 0, giving the orbit s₀ = 0 of radius A. For A = 0 this orbit is the vertical axis. All sets are computed on the immersed surface, sheet by sheet.</p>
+</details>
 <details>
   <summary>Mean curvature flow check <span id="err"></span></summary>
   <p>In the paper’s convention, <i>H</i> is the sum of the principal curvatures for the chosen normal <i>n</i>. The mean curvature vector is −<i>Hn</i>. Put <i>T</i> = X′, <i>N</i> = iT, τ = X · T, ν = X · N, and r = |X|.</p>
@@ -185,7 +238,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
   const hControl = sliders[0], aControl = sliders[1], play = get('.hh-play');
   const byId=id=>document.getElementById(id);
   let mode='core', focusR=12, outer=null, before=null;
-  const camera={core:[-.42,.60],ring:[-.24,.60],patch:[.55,.62]};
+  const camera={core:[-.42,.60],ring:[-.24,.60],patch:[.55,.62],special:[-.58,.39]};
   const zone=byId('zone'), focusInput=byId('focus'), zoom=document.querySelector('.zoom');
   const modes=document.querySelectorAll('[data-mode]');
   const halfSpan=1.55;
@@ -339,19 +392,90 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     const trace=(G*L-2*F*M+E*N)/det,velocity=h*J/norm;
     return {r,trace,velocity,err:Math.abs(trace-velocity)};
   }
+  // q = tau, v = nu. On either arm the first zero of 1 + q v
+  // is the unique critical point of H. Do not stop at the core patch.
+  function specialArm(sign){
+    const y=[0,A,0], path=[];
+    let s=0,root=null,after=0,step=0;
+    function node(){
+      const [q,v,b]=y, cs=cos(b),sn=sin(b);
+      return {s,x:q*cs-v*sn,y:q*sn+v*cs,r:Math.hypot(q,v),
+              q,v,b,H:-h*q/Math.hypot(h,q)};
+    }
+    path.push(node());
+    while(step++<1000000){
+      const [q,v,b]=y, r=Math.hypot(q,v);
+      const ds=sign*(r<.5 ? .0008 : Math.min(.025,.0025*Math.max(1,r)/(1+q*q+h*h/r)));
+      advance(y,ds);
+      if(!root && 1+y[0]*y[1]<=0){
+        let lo=0,hi=1;
+        for(let i=0;i<44;i++){
+          const mid=(lo+hi)/2, z=[q,v,b];advance(z,ds*mid);
+          if(1+z[0]*z[1]>0)lo=mid;else hi=mid;
+        }
+        y[0]=q;y[1]=v;y[2]=b;advance(y,ds*hi);s+=ds*hi;
+        root=node();path.push(root);
+        after=Math.min(2,.68*root.r);
+        continue;
+      }
+      s+=ds;
+      const prev=path[path.length-1], done=root && Math.abs(s-root.s)>=after;
+      if(done || Math.abs(s-prev.s)>.022*Math.max(.25,r) || Math.abs(y[2]-prev.b)>.032)path.push(node());
+      if(done)break;
+    }
+    return {root,path,step};
+  }
+  const shown=['zeroH','zeroK','zeroGrad'].map(byId);
+  const names=['s₋','s₀','s₊'];
+  let loci, specialPaths, sheet, meshCount;
+  const number=value=>value.toFixed(3).replace('-','−');
+  function prepareSpecial(){
+    const data=[specialArm(-1),specialArm(1)];
+    specialPaths=data.map(arm=>arm.path);
+    loci=[data[0].root,specialPaths[0][0],data[1].root];
+    R=Math.max(...specialPaths.map(a=>a[a.length-1].r));
+    height=Math.min(2.12*R,1.6*tau*h);
+    // The same samples supply the surface and both section traces.
+    // For a densely wound strip, use sparse horizontal traces in 3D.
+    const pts=specialPaths[0].slice(1).reverse().concat(specialPaths[1]);
+    meshCount=pts.length;
+    sheet=null;
+    if(meshCount<=vtx.length/12){
+      sheet=new Float64Array(meshCount*6);
+      pts.forEach((p,i)=>{
+        const inv=1/Math.hypot(h,p.q);
+        sheet.set([p.x,p.y,-h*sin(p.b)*inv,h*cos(p.b)*inv,-p.q*inv,p.s],6*i);
+      });
+    }
+    byId('curveValues').innerHTML=loci.map((p,i)=>
+      '<span><strong>'+names[i]+'</strong><em>= '+(i===1?'0':number(p.s))+'</em><em><i>r</i> = '+number(p.r)+'</em><em><i>H</i> = '+number(p.H)+'</em></span>').join('');
+    byId('zone').textContent=A===0?'H = 0 on the vertical axis':'H = 0 on the helix of radius A';
+    specialLabels();
+  }
+  function specialLabels(){
+    const selected=shown.map((el,i)=>el.checked?['H = 0','K = 0','surface gradient of H = 0'][i]:'').filter(Boolean);
+    const desc=selected.length?selected.join(', '):'No loci selected';
+    space.setAttribute('aria-label','Screw orbits on the translator. '+desc+'. Drag to rotate.');
+    plane.setAttribute('aria-label','Section at z = 0. '+desc+'. Critical arclengths '+number(loci[0].s)+' and '+number(loci[2].s)+'.');
+  }
+  function orbitScale(w,he,cb,sb){
+    return Math.min((w-54)/(2*R),(he-64)/(height*cb+2*R*sb));
+  }
   function verify(){
     let worst=0;
     const lines=[];
     for(let i=0;i<2;i++){
-      const list=mode==='core'?samples[i]:outer[i].tests;
+      const rootPt=mode==='special'?loci[2*i]:null;
+      const list=rootPt?[[rootPt.q,rootPt.v,rootPt.b],[0,A,0]]:mode==='core'?samples[i]:outer[i].tests;
       const tests=list.map(checkNormal);
       for(const v of tests)worst=Math.max(worst,v.err);
-      const v=tests[mode==='core'?8:4];
+      const v=tests[rootPt?0:mode==='core'?8:4];
       lines.push('<tr><td>'+(i?'s &gt; 0':'s &lt; 0')+'</td><td>'+v.r.toFixed(3)+'</td><td>'+v.trace.toFixed(7)+'</td><td>'+v.velocity.toFixed(7)+'</td><td>'+v.err.toExponential(1)+'</td></tr>');
     }
     byId('checks').innerHTML=lines.join('');
     byId('err').textContent='Max. sampled residual  '+worst.toExponential(2);
-    byId('sampleDesc').textContent=mode==='core'?
+    byId('sampleDesc').textContent=mode==='special'?
+      'The check covers all three special orbits. The table shows the critical points of H on the two arms.':mode==='core'?
       'The check covers 33 points spaced by 0.25 in arclength, including the closest point. The table shows the two samples at s = ±2.':
       'The check covers nine radii on each arm, spaced by 0.25. The table compares the two arms at r = '+focusR+'.';
   }
@@ -383,6 +507,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     return out;
   }
   function geometry(){
+    if(mode==='special'){prepareSpecial();verify();dirty=false;return;}
     if(mode!=='core'){prepareOuter();verify();dirty=false;return;}
     arms=[branch(-1),branch(1)];
     R=Math.max(...arms.map(b=>radius(b,cut)));
@@ -493,7 +618,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
       for(let px=loX,p=loX+py*W;px<=hiX;px++,p++,u+=du,v+=dv){
         if(u<-.000001 || v<-.000001 || u+v>1.000001) continue;
         const angle=o+u*do1+v*do2;
-        if(mode!=='core' && (angle>t || angle<t-height/h))continue;
+        if((mode==='ring'||mode==='patch') && (angle>t || angle<t-height/h))continue;
         const d=z+u*dz1+v*dz2;
         if(d<=depth[p])continue;
         depth[p]=d; shade[p]=a+u*da1+v*da2;
@@ -541,15 +666,16 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     }
   }
   function surface(fast){
-    if(mode!=='core')return farSurface(fast);
+    const special=mode==='special';
+    if(!special && mode!=='core')return farSurface(fast);
     const ratio=Math.min(fast?1.18:2,(fast?500:960)/Math.max(1,space.clientWidth,space.clientHeight));
     const size=arrange(space,ratio); if(!size) return;
     const {ctx:c,w,he}=size;
     buffers(c,size.W,size.H); pixels.fill(0);depth.fill(-1e8);
     const cb=cos(elev), sb=sin(elev), ca=cos(yaw), sa=sin(yaw);
-    const sc=Math.min((w-28)/(2*R),(he-29)/(height*cb+2*R*sb)), px=sc*ratio;
+    const sc=special?orbitScale(w,he,cb,sb):Math.min((w-28)/(2*R),(he-29)/(height*cb+2*R*sb)), px=sc*ratio;
     const cx=w/2, cy=he/2, top=cy-height*cb*sc/2;
-    const stepsize=fast?(h<.25 && A<.2?4:8):(h<.25 && A<.2?2:4), n=2*cut/stepsize+1, stride=n*6;
+    const stepsize=fast?(h<.25 && A<.2?4:8):(h<.25 && A<.2?2:4), n=special?meshCount:2*cut/stepsize+1, stride=n*6;
     const angular=height/h, rows=Math.ceil(angular*(fast?12:21));
     const meshStep=tau/(6*Math.max(1,Math.round(2*h)));
     // The window -height <= z <= 0 stays fixed. The material screw
@@ -559,7 +685,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
       const C=cos(u+yaw), S=sin(u+yaw);
       const start=(j%2)*stride, last=stride-start;
       for(let i=0;i<n;i++){
-        const idx=i*stepsize-cut, b=arms[idx>0?1:0], k=6*Math.abs(idx);
+        const idx=i*stepsize-cut, b=special?sheet:arms[idx>0?1:0], k=6*(special?i:Math.abs(idx));
         const x=b[k]*C-b[k+1]*S, y=b[k]*S+b[k+1]*C;
         const nx=b[k+2]*C-b[k+3]*S, ny=b[k+2]*S+b[k+3]*C;
         const vert=sb*ny+cb*b[k+4], view=-cb*ny+sb*b[k+4];
@@ -573,7 +699,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
                     +20*d/R+19*(.5-frac);
         const ptr=start+6*i;
         vtx[ptr]=(cx+x*sc)*ratio; vtx[ptr+1]=(cy-(y*sb+z*cb)*sc)*ratio;
-        vtx[ptr+2]=d*px; vtx[ptr+3]=shadeV; vtx[ptr+4]=idx/freq; vtx[ptr+5]=u;
+        vtx[ptr+2]=d*px; vtx[ptr+3]=shadeV; vtx[ptr+4]=special?b[k+5]:idx/freq; vtx[ptr+5]=u;
         if(j && i){
           const q=last+6*i;
           tri(q-6,q,ptr);tri(q-6,ptr,ptr-6);
@@ -582,6 +708,7 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     }
     finish(ratio,fast,meshStep);
     c.putImageData(image,0,0);
+    if(special)return;
     c.save();c.globalCompositeOperation='destination-over';
     c.setLineDash([3,4]);
     line(c,cx,top-9,cx,cy+height*cb*sc/2+10,theme.guide,1.2);
@@ -758,8 +885,23 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
   }
   function applyRegion(){
     const core=mode==='core',detail=mode==='patch';
-    zoom.hidden=core;zone.hidden=!core;
+    const special=mode==='special';
+    zoom.hidden=core||special;zone.hidden=!core&&!special;
+    zone.textContent='−4 ≤ s ≤ 4';
+    for(const id of ['curveTools','curveValues','curveProof'])byId(id).hidden=!special;
+    get('.hh-key').hidden=special;
+    space.style.filter=special?'grayscale(.72)':'';
+    if(!vectorOnly){
+      wire.style.display=profile.style.display='none';
+      space.style.opacity=plane.style.opacity='1';
+    }
     for(const m of modes)m.setAttribute('aria-pressed',String(m.dataset.mode===mode));
+    if(special){
+      byId('leftTitle').textContent='Special curves on the surface';
+      byId('rightTitle').textContent='Section at z = 0';
+      byId('foot').textContent='Drag to rotate. The colored curves remain visible through the surface. Each dot marks the section at z = 0.';
+      return;
+    }
     for(const l of document.querySelectorAll('.nearLabel'))l.hidden=!core;
     byId('rangeCaption').hidden=core;
     byId('leftTitle').textContent=core?'Translating surface':detail?'Local surface patch':'Annulus with a quarter removed';
@@ -812,6 +954,99 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     space.style.opacity=plane.style.opacity='0';
     begin(wire,w,he);begin(profile,pw,ph);
     const cb=cos(elev), sb=sin(elev);
+    if(mode==='special'){
+      const [zero,parabolic,critical]=shown.map(c=>c.checked);
+      const red='var(--zeroH)',teal='var(--zeroK)',purple='var(--zeroG)',ink='var(--orbit)';
+      const sc=orbitScale(w,he,cb,sb),top=he/2-height*cb*sc/2;
+      const flat=(Math.min(pw,ph)/2-34)/R,span=flat*R;
+      const ct=cos(t),st=sin(t),cx=pw/2,cy=ph/2;
+      const plan=p=>[cx+flat*(p.x*ct-p.y*st),cy-flat*(p.y*ct+p.x*st)];
+      function project(p,down){
+        const u=t+yaw-down/h,C=cos(u),S=sin(u);
+        return [w/2+sc*(p.x*C-p.y*S),top+sc*(down*cb-sb*(p.x*S+p.y*C))];
+      }
+      const segment=(el,a,b,col,width,alpha,dashed)=>path(el,['M'+xy(...a),'L'+xy(...b)],col,width,alpha,dashed);
+      function label(el,x,y,msg,col,fontsize,italic=false){
+        add(el,'text',{x,y,fill:col,'text-anchor':'middle','dominant-baseline':'central',
+          'font-size':fontsize,'font-family':italic?'Georgia,serif':'inherit','font-style':italic?'italic':'normal',
+          'font-weight':italic?600:400,stroke:bg,'stroke-width':4,'paint-order':'stroke','stroke-linejoin':'round'}).textContent=msg;
+      }
+      const nTicks=Math.min(6,Math.ceil(R)),unit=Math.ceil(R/nTicks);
+      for(let m=unit;m<=R;m+=unit)add(profile,'circle',{cx,cy,r:m*flat,fill:'none',stroke:minor,opacity:.19});
+      segment(profile,[cx-span-6,cy],[cx+span+6,cy],minor,1,.55);
+      segment(profile,[cx,cy-span-6],[cx,cy+span+6],minor,1,.55);
+      label(profile,cx+span+17,cy,'x',minor,14);
+      label(profile,cx,cy-span-17,'y',minor,14);
+      add(profile,'circle',{cx,cy,r:2.5,fill:minor});
+      if(A>0)add(profile,'circle',{cx,cy,r:A*flat,fill:'none',stroke:minor,'stroke-dasharray':'4 4',opacity:.68});
+      segment(wire,[w/2,top-14],[w/2,he-top+14],minor,1.1,.62,true);
+      // Curves are overlaid through the translucent surface, including the back.
+      const wireframe=vectorOnly || !sheet;
+      space.style.opacity=wireframe?'0':'.41';
+      for(const pts of specialPaths){
+        const slice=[],rim=[],dense=pts.length>1200;
+        const stride=dense?Math.max(1,Math.floor(pts.length/3300)):1;
+        const trace=stride===1?pts:pts.filter((p,i)=>i%stride===0 || i>=pts.length-120 || p===loci[0] || p===loci[2]);
+        for(const p of trace){
+          pair(slice,...plan(p));pair(rim,...project(p,0));
+        }
+        path(profile,slice,ink,dense?1.25:2.5,dense ? .62 : .96);
+        if(wireframe){
+          const cuts=dense?4:18;
+          for(let j=1;j<=cuts;j++){
+            const row=[];
+            for(const p of trace)pair(row,...project(p,height*j/cuts));
+            path(wire,row,ink,.85,dense ? .13 : .26);
+          }
+          // Keep the radial tail visible even when the inner turns are dense.
+          const lines=dense?6:14;
+          for(let m=1;m<=lines;m++){
+            const p=pts[Math.round((pts.length-1)*m/lines)],helix=[];
+            for(let i=0;i<=128;i++)pair(helix,...project(p,height*i/128));
+            path(wire,helix,ink,1,.28);
+          }
+        }
+        path(wire,rim,ink,dense?1:1.7,dense ? .45 : .85);
+      }
+      const active=[0,2,1].filter(i=>i===1?zero:parabolic||critical);
+      const tint=i=>i===1?red:parabolic?teal:purple;
+      for(const i of active){
+        const pts=[],steps=Math.max(72,Math.ceil(44*height/h));
+        for(let j=0;j<=steps;j++)pair(pts,...project(loci[i],height*j/steps));
+        path(wire,pts,bg,7,.88);
+        if(i===1)path(wire,pts,red,4.2,1);
+        else{
+          if(parabolic)path(wire,pts,teal,4.8,1);
+          if(critical)add(wire,'path',{d:pts.join(' '),stroke:purple,fill:'none','stroke-width':parabolic?2.7:3.6,
+            'stroke-dasharray':'7 6','stroke-linecap':'round'});
+        }
+      }
+      // Place each label next to the correct intersection, even when they project close together.
+      function annotate(svg,positions,width,high){
+        const placed=[];
+        for(const i of active){
+          const [x,y]=positions[i],col=tint(i);
+          const angle=svg===wire?-Math.PI/2:Math.atan2(y-high/2,x-width/2);
+          let best=Infinity,X,Y;
+          for(const d of [24,41,58])for(const turn of [0,-1,1,2,-2,3,-3,4]){
+            const a=angle+turn*Math.PI/4,bx=x+d*cos(a),by=y+d*sin(a);
+            const u=clamp(bx,16,width-16),v=clamp(by,14,high-14);
+            let score=d+Math.abs(turn)*2+3*Math.hypot(u-bx,v-by);
+            for(const [px,py] of placed)if(Math.abs(px-u)<32 && Math.abs(py-v)<23)score+=150;
+            for(const j of active)if(Math.hypot(positions[j][0]-u,positions[j][1]-v)<20)score+=100;
+            if(score<best){best=score;X=u;Y=v}
+          }
+          placed.push([X,Y]);
+          if(Math.hypot(x-X,y-Y)>31)segment(svg,[x,y],[X,Y],col,1,.85);
+          add(svg,'circle',{cx:x,cy:y,r:6.5,fill:col,stroke:bg,'stroke-width':2});
+          if(i!==1 && critical && parabolic)add(svg,'circle',{cx:x,cy:y,r:3.1,fill:purple});
+          label(svg,X,Y,names[i],i!==1&&critical?purple:col,19,true);
+        }
+      }
+      annotate(wire,loci.map(p=>project(p,0)),w,he);
+      annotate(profile,loci.map(plan),pw,ph);
+      return;
+    }
     if(mode!=='core'){
       const detail=mode==='patch',ca=cos(yaw),sa=sin(yaw),ox=detail?focusR:0;
       const dx=detail?1.11:focusR+1,dy=detail?halfSpan*(1+1/focusR):focusR+1;
@@ -937,14 +1172,14 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
           vectorOnly=!colors();refreshPalette=false;
         }
         if(!vectorOnly){
-          surface(firstDraw || running || dragging!==null || settling!==0);
-          section();
+          if(mode!=='special' || sheet)surface(firstDraw || running || dragging!==null || settling!==0);
+          if(mode!=='special')section();
         }
       }catch(error){
         vectorOnly=true;
       }
     }
-    if(vectorOnly)drawLines();
+    if(vectorOnly || mode==='special')drawLines();
     labels();
     if(firstDraw) {
       firstDraw=false;
@@ -964,6 +1199,14 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
     settling=setTimeout(()=>{settling=0;request()},120);
     request();
   }
+  for(const box of shown)box.addEventListener('change',()=>{
+    if(mode==='special' && loci)specialLabels();
+    request();
+  });
+  byId('proofLink').addEventListener('click',e=>{
+    e.preventDefault();const proof=byId('curveProof');
+    proof.open=true;proof.scrollIntoView({block:'start'});
+  });
   for(const button of modes)button.addEventListener('click',()=>{
     if(mode===button.dataset.mode)return;
     camera[mode]=[yaw,elev];
@@ -1011,6 +1254,14 @@ main{padding:16px}header{gap:4px}h1{font-size:1.5rem}header small{font-size:.85r
   window.addEventListener('pointercancel',release);
   window.addEventListener('blur',release);
   function resize(){refreshPalette=true;request()}
+  function openSpecialLink(){
+    if(window.location && window.location.hash==='#special-curve' && mode!=='special'){
+      camera[mode]=[yaw,elev];mode='special';[yaw,elev]=camera[mode];
+      dirty=true;applyRegion();request();
+    }
+  }
+  window.addEventListener('hashchange',openSpecialLink);
+  window.addEventListener('DOMContentLoaded',openSpecialLink);
   window.addEventListener('resize',resize);
   request();
   window.addEventListener('pageshow',resize);
